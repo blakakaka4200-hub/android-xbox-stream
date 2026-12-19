@@ -1,0 +1,89 @@
+name: Codex Android repair and APK build
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "What Codex should inspect or fix"
+        required: true
+        type: string
+        default: "Inspect the Android app, fix concrete compilation issues, and prepare a debug APK."
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  codex-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Generate Gradle wrapper if missing
+        working-directory: android
+        shell: bash
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.9
+          fi
+          chmod +x gradlew
+
+      - name: Run OpenAI Codex
+        id: codex
+        uses: openai/codex-action@v1.16
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ":workspace"
+          working-directory: android
+          prompt: |
+            Task requested by the repository owner:
+            ${{ inputs.task }}
+
+            You are working on an Android Kotlin project that captures the Android display
+            using MediaProjection, encodes H.264 with MediaCodec, and sends AXS1 packets
+            over UDP. Inspect the existing source before changing anything.
+
+            Requirements:
+            - Fix concrete Kotlin, Android manifest, Gradle, and build configuration errors.
+            - Preserve the existing AXS1 protocol and Android app intent unless a concrete
+              defect requires a change.
+            - Do not add credentials, API keys, or secrets to source files.
+            - Do not claim that the Xbox UWP receiver exists; it is not implemented yet.
+            - Do not claim tests passed unless you ran them and observed success.
+            - Keep changes focused and explain any remaining blockers.
+            - The Gradle wrapper has been generated before this step.
+            - Do not attempt to push, commit, or change remote Git settings.
+            Make the requested changes directly in the working tree.
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-xbox-stream-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
