@@ -56,3 +56,18 @@ No generic shell, arbitrary URL fetch, arbitrary file path, process launch, Xbox
 ## Known platform boundary
 
 The UWP app controls its own UI and features. Remote Control does not turn DevOS into a general Xbox remote, does not control the Xbox system dashboard, and cannot bypass UWP sandbox permissions. Implementation must be validated on the actual Xbox package; repository contracts/specification alone are not a working deployed server.
+
+
+## R1 implementation status
+
+The repository now includes a transport-independent in-memory session manager:
+- one-time 8-digit pairing code, 2-minute lifetime;
+- five failed attempts trigger a one-minute lockout;
+- successful pairing consumes the code and creates a 256-bit random bearer token;
+- only a SHA-256 token verifier is retained in memory;
+- session lifetime is 15 minutes; explicit revoke and process disposal clear the verifier;
+- bearer tokens are compared using a fixed-time byte loop.
+
+A route policy helper defines the initial method/path allowlist and identifies which routes require a session. The HTTP host must call these helpers before dispatching any request.
+
+These classes are not yet wired to a StreamSocketListener. The current repository snapshot does not contain a complete UWP app project/manifest or existing listener host, so the next integration step must first establish that host rather than pretending these contracts are a runnable Xbox build. The pairing code must be shown only on the Xbox screen and must never be written to logs.
