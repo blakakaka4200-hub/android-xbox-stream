@@ -14,7 +14,7 @@ namespace DevOS.Interop
         private static extern uint AbiVersionNative();
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "devos_sha256_hex")]
-        private static extern int Sha256HexNative(byte[] input, UIntPtr inputLength, byte[] output, UIntPtr outputCapacity);
+        private static extern int Sha256HexNative(byte[] input, UIntPtr inputLength, [Out] byte[] output, UIntPtr outputCapacity);
 
         public static bool IsCompatible
         {
