@@ -36,9 +36,7 @@ namespace DevOS.Remote
                 segments[1] == "api" && segments[2] == "v1" &&
                 segments[3] == "transfers" && IsSafeId(segments[4]))
             {
-                return method.Equals("GET", StringComparison.OrdinalIgnoreCase) ||
-                       (method.Equals("POST", StringComparison.OrdinalIgnoreCase) &&
-                        false);
+                return method.Equals("GET", StringComparison.OrdinalIgnoreCase);
             }
 
             if (segments.Length == 6 &&
