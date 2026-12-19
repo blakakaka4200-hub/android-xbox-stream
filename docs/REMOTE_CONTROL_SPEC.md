@@ -1,0 +1,58 @@
+# DevOS Remote Control (LAN) — Design
+
+## Scope
+
+Remote Control is available only while the DevOS UWP app is running in the foreground on Xbox. It controls DevOS features, not the Xbox system dashboard, arbitrary processes, or OS settings. Closing/suspending DevOS stops accepting commands and invalidates the active session.
+
+## Topology
+
+- Xbox UWP host: owns the UI, app lifecycle, storage permissions, and a foreground `StreamSocketListener`.
+- Android phone: opens a small browser UI served by DevOS on the local network.
+- Transport: HTTP/1.1 over the local network for the first prototype. Do not expose the listener through router port forwarding. Bind only to interfaces appropriate for the local LAN where supported.
+- Pairing: Xbox displays a short-lived, one-time pairing code. Phone submits it once; Xbox issues a cryptographically random session token with a short expiry. Store only a verifier/hash where practical. The token is sent in an Authorization header, never in URLs or logs.
+- Session: revoke on app exit/suspend, explicit disconnect, pairing reset, or expiry. Pairing code is single-use and rate-limited.
+
+## Initial API (v1)
+
+All routes except `GET /api/v1/health` require a valid bearer token.
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /api/v1/health | App availability/version; no private data |
+| POST | /api/v1/pair | Exchange one-time code for session token |
+| POST | /api/v1/session/revoke | Revoke current session |
+| GET | /api/v1/state | Current DevOS page and safe capability flags |
+| POST | /api/v1/navigation | Navigate within DevOS allowlisted pages |
+| GET | /api/v1/files | List only the currently user-approved root |
+| POST | /api/v1/transfers | Start an explicitly selected upload/download |
+| GET | /api/v1/transfers/{id} | Transfer progress |
+| POST | /api/v1/transfers/{id}/cancel | Cancel transfer |
+| POST | /api/v1/agent/messages | Submit a prompt to the DevOS agent |
+| GET | /api/v1/logs | Read bounded, redacted application logs |
+
+No generic shell, arbitrary URL fetch, arbitrary file path, process launch, Xbox system input injection, or unrestricted tool-execution endpoint is permitted.
+
+## Security requirements
+
+1. Pairing code: generated from a cryptographically secure RNG, displayed on Xbox, expires quickly, one successful use, bounded attempts and cooldown.
+2. Session token: at least 256 bits of random entropy; short expiry; revocable; constant-time verifier comparison where applicable.
+3. Network: no wildcard CORS. Prefer same-origin browser UI. Reject unexpected Host/Origin values; never trust Origin as authentication.
+4. Limits: request body cap, header cap, connection/concurrency cap, idle/read timeout, and per-route rate limits.
+5. Validation: strict JSON schema/allowlists; canonicalize storage selections through granted StorageFolder/StorageFile handles, never accept raw absolute paths.
+6. Dangerous operations: delete, overwrite, move, rename, and agent tools with side effects require explicit confirmation on the Xbox screen.
+7. Privacy: redact bearer tokens, pairing codes, prompts/secrets, and sensitive file names from logs. Keep bounded logs.
+8. Lifecycle: stop listener and revoke sessions when app is no longer active; do not claim a background daemon.
+9. TLS: local HTTP is only a prototype on a trusted private LAN. Before release, evaluate a certificate/pinning strategy that is usable from Android browsers. Never describe token-only HTTP as end-to-end encrypted.
+
+## Implementation stages
+
+- R1: contracts, threat model, route allowlist, pairing/session state machine.
+- R2: UWP StreamSocketListener transport and bounded HTTP parser; health/state endpoints.
+- R3: Android-friendly same-origin remote UI and navigation.
+- R4: file browsing and transfer using Storage APIs and user-granted folders.
+- R5: agent prompts and approval queue.
+- R6: device testing on Xbox and Android; test lifecycle, malformed requests, replay, brute-force, concurrency, and disconnects.
+
+## Known platform boundary
+
+The UWP app controls its own UI and features. Remote Control does not turn DevOS into a general Xbox remote, does not control the Xbox system dashboard, and cannot bypass UWP sandbox permissions. Implementation must be validated on the actual Xbox package; repository contracts/specification alone are not a working deployed server.
