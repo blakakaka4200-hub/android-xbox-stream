@@ -3,7 +3,6 @@
 
 using System;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace DevOS.Interop
 {
@@ -15,7 +14,7 @@ namespace DevOS.Interop
         private static extern uint AbiVersionNative();
 
         [DllImport(LibraryName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "devos_sha256_hex")]
-        private static extern int Sha256HexNative(byte[] input, UIntPtr inputLength, StringBuilder output, UIntPtr outputCapacity);
+        private static extern int Sha256HexNative(byte[] input, UIntPtr inputLength, byte[] output, UIntPtr outputCapacity);
 
         public static bool IsCompatible
         {
@@ -33,10 +32,10 @@ namespace DevOS.Interop
             if (data == null) throw new ArgumentNullException(nameof(data));
             if (!IsCompatible) throw new InvalidOperationException("Rust core DLL is unavailable or has an incompatible ABI.");
 
-            var output = new StringBuilder(65);
+            var output = new byte[65];
             int written = Sha256HexNative(data, new UIntPtr((uint)data.Length), output, new UIntPtr(65));
             if (written != 64) throw new InvalidOperationException("Rust core returned an invalid SHA-256 result.");
-            return output.ToString();
+            return System.Text.Encoding.ASCII.GetString(output, 0, 64);
         }
     }
 }
