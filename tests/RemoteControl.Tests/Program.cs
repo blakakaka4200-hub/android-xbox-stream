@@ -51,6 +51,9 @@ internal static class Program
     {
         Assert(RemoteRequestPolicy.IsKnownRoute("GET", "/api/v1/health"), "health route should be known");
         Assert(!RemoteRequestPolicy.IsKnownRoute("POST", "/api/v1/shell"), "arbitrary shell route must be denied");
+        Assert(RemoteRequestPolicy.IsKnownRoute("GET", "/api/v1/transfers/job_123"), "transfer status route should be allowed");
+        Assert(RemoteRequestPolicy.IsKnownRoute("POST", "/api/v1/transfers/job_123/cancel"), "transfer cancel route should be allowed");
+        Assert(!RemoteRequestPolicy.IsKnownRoute("GET", "/api/v1/transfers/../secrets"), "path traversal must be denied");
         Assert(!RemoteRequestPolicy.RequiresSession("GET", "/api/v1/health"), "health should be public");
         Assert(RemoteRequestPolicy.RequiresSession("GET", "/api/v1/files"), "file listing must require session");
         Assert(RemoteRequestPolicy.GetRisk("DELETE", "/api/v1/files") == RemoteOperationRisk.Destructive,
