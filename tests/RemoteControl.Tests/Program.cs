@@ -10,6 +10,7 @@ internal static class Program
             PairingCreatesSingleUseSession();
             PairingAttemptsAreLimited();
             RoutePolicyIsDenyByDefault();
+            HttpParserEnforcesByteLengthsAndLimits();
             Console.WriteLine("PASS: Remote Control security tests");
             return 0;
         }
@@ -58,6 +59,32 @@ internal static class Program
         Assert(RemoteRequestPolicy.RequiresSession("GET", "/api/v1/files"), "file listing must require session");
         Assert(RemoteRequestPolicy.GetRisk("DELETE", "/api/v1/files") == RemoteOperationRisk.Destructive,
             "unknown route should be treated as destructive");
+    }
+
+
+    private static void HttpParserEnforcesByteLengthsAndLimits()
+    {
+        byte[] valid = System.Text.Encoding.ASCII.GetBytes(
+            "POST /api/v1/pair HTTP/1.1\\r\\nHost: xbox\\r\\nContent-Length: 4\\r\\n\\r\\ntest");
+        RemoteHttpRequest request;
+        Assert(RemoteHttpParser.TryParse(valid, valid.Length, out request) == HttpParseStatus.Complete,
+            "valid HTTP request should parse");
+        Assert(request.Body.Length == 4, "Content-Length must count bytes");
+
+        byte[] duplicate = System.Text.Encoding.ASCII.GetBytes(
+            "POST /api/v1/pair HTTP/1.1\\r\\nContent-Length: 0\\r\\nContent-Length: 0\\r\\n\\r\\n");
+        Assert(RemoteHttpParser.TryParse(duplicate, duplicate.Length, out request) == HttpParseStatus.Rejected,
+            "duplicate Content-Length must be rejected");
+
+        byte[] chunked = System.Text.Encoding.ASCII.GetBytes(
+            "POST /api/v1/pair HTTP/1.1\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n");
+        Assert(RemoteHttpParser.TryParse(chunked, chunked.Length, out request) == HttpParseStatus.Rejected,
+            "chunked framing must be rejected");
+
+        byte[] partial = System.Text.Encoding.ASCII.GetBytes(
+            "POST /api/v1/pair HTTP/1.1\\r\\nContent-Length: 8\\r\\n\\r\\ntest");
+        Assert(RemoteHttpParser.TryParse(partial, partial.Length, out request) == HttpParseStatus.NeedMoreData,
+            "partial body should request more data");
     }
 
     private static void Assert(bool condition, string message)
