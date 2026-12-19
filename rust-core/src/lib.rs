@@ -30,12 +30,14 @@ pub unsafe extern "C" fn devos_sha256_hex(
     }
 
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let bytes = slice::from_raw_parts(input, input_len);
+        let bytes = unsafe { slice::from_raw_parts(input, input_len) };
         let digest = Sha256::digest(bytes);
         let alphabet = b"0123456789abcdef";
         for (i, byte) in digest.iter().enumerate() {
-            *output.add(i * 2) = alphabet[(byte >> 4) as usize];
-            *output.add(i * 2 + 1) = alphabet[(byte & 0x0f) as usize];
+            unsafe {
+                *output.add(i * 2) = alphabet[(byte >> 4) as usize];
+                *output.add(i * 2 + 1) = alphabet[(byte & 0x0f) as usize];
+            }
         }
         64
     }));
