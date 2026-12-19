@@ -71,3 +71,17 @@ The repository now includes a transport-independent in-memory session manager:
 A route policy helper defines the initial method/path allowlist and identifies which routes require a session. The HTTP host must call these helpers before dispatching any request.
 
 These classes are not yet wired to a StreamSocketListener. The current repository snapshot does not contain a complete UWP app project/manifest or existing listener host, so the next integration step must first establish that host rather than pretending these contracts are a runnable Xbox build. The pairing code must be shown only on the Xbox screen and must never be written to logs.
+
+
+## R1/R2 portable core progress
+
+Added `RemoteHttpParser` to the transport-independent core:
+- header limit 8 KiB and body limit 64 KiB;
+- Content-Length is interpreted as bytes;
+- duplicate headers, duplicate/ambiguous Content-Length, Transfer-Encoding/chunked, unsafe paths, oversized bodies, and extra trailing bytes are rejected;
+- partial headers/bodies return NeedMoreData so a future socket adapter can continue reading;
+- parser deliberately handles one request per connection; the future host must enforce a read timeout and close after response.
+
+A no-dependency .NET test harness now covers pairing/session lifecycle, rate limiting, route allowlisting, path traversal rejection, HTTP byte framing, duplicate Content-Length, chunked rejection, and partial-body handling. GitHub Actions workflow `.github/workflows/remote-control.yml` builds the portable core and runs these tests.
+
+The Actions runs have been created but are still queued/in progress at the time of this update; do not treat the tests as passed until a completed green run is visible. The actual UWP StreamSocketListener adapter and Android-served remote page are still pending. No complete UWP host project is currently present in this branch.
