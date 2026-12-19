@@ -1,0 +1,26 @@
+name: DevOS Remote Control
+
+on:
+  push:
+    paths:
+      - "DevOS/Remote/**"
+      - "tests/RemoteControl.Tests/**"
+      - ".github/workflows/remote-control.yml"
+  pull_request:
+    paths:
+      - "DevOS/Remote/**"
+      - "tests/RemoteControl.Tests/**"
+      - ".github/workflows/remote-control.yml"
+
+jobs:
+  remote-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build transport-independent remote contracts
+        run: dotnet build DevOS/Remote/DevOS.Remote.csproj --configuration Release
+      - name: Run remote security tests
+        run: dotnet run --project tests/RemoteControl.Tests/RemoteControl.Tests.csproj --configuration Release
